@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>edipo-sonido</Name>
+  <Repository>ghcr.io/mavm94/edipo-sonido:latest</Repository>
+  <Registry>https://github.com/mavm94/Edipo-sonido/pkgs/container/edipo-sonido</Registry>
+  <Network>bridge</Network>
+  <Privileged>false</Privileged>
+  <Overview>Edipo Rey a oscuras: paseo sonoro y plano de sonidos en /admin.</Overview>
+  <Category>MediaServer:Music</Category>
+  <WebUI>http://[IP]:[PORT:80]/</WebUI>
+  <Icon/>
+  <ExtraParams>--restart=unless-stopped</ExtraParams>
+  <Config Name="Puerto web" Target="80" Default="1114" Mode="tcp" Description="Puerto del Unraid donde se abre la web. Cámbialo si ya lo usas." Type="Port" Display="always" Required="true" Mask="false">1114</Config>
+  <Config Name="Datos" Target="/data" Default="/mnt/user/appdata/edipo-sonido" Mode="rw" Description="Aquí se guardan tus audios y la mezcla." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/edipo-sonido</Config>
+  <Config Name="Contraseña de /admin" Target="CLAVE_ADMIN" Default="" Mode="" Description="Sin ella no se puede entrar en /admin. Que sea larga." Type="Variable" Display="always" Required="true" Mask="true"></Config>
+</Container>
