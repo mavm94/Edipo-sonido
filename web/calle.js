@@ -22,7 +22,7 @@ function monta(raiz, hecho, encaja) {
   const paso = (J, J2) => { if (J === J2) return true; const a = Math.min(J, J2); return Math.abs(J - J2) === 1 && !cerrada(a); };
   const sitios = Ajustes.situados();
   const ondas = [], TENUE = .07, onda = (J, ox_, y, u, alcance, fuerza, c, propia, tap = propia) => { if (!tap) fuerza *= TENUE; /* sin golpe de bastón, apenas un rastro */ const [X, Z] = mundo(J, ox_, u); ondas.push({ J, x: ox_, u, X, y, Z, r: 0, alcance, fuerza, c, propia, tap, toca: new Set(), vistas: new Set() }); };
-  const vivos = new Map(); let lluvia, pecho, radio = null, lugar = '';
+  const vivos = new Map(); let fondos = [], pecho = null, radio = null, lugar = ''; const zona = (id, t) => suenaEn(A(id), t.lugar), ambiente = (t, k) => fondos.forEach(h => { const [v, f] = fondoDe(h.id, A(h.id), t); h.paso(f); fondo(h, v, k || (!v ? .3 : h.id === 'lluvia' ? 1 : 1.6)); });
   const define = (h, a, d, esquinas) => { const q = comoSuena(a, d, esquinas); h.paso(q.paso); h.vol(q.vol, .15); h.eco(q.eco); return q.nitido; };
   const foco = () => Math.max(L.c.width * .55, L.c.height * .72), raton = { x: 0, y: 0 };
   function golpea() {
@@ -32,8 +32,8 @@ function monta(raiz, hecho, encaja) {
     if (dx && t.lugar !== 'cuerpo') { const l = Math.sign(dx), q = (l * t.a - cam.x) / dx, u = cam.u + du * q; if (q > 0 && q < k && u > l * t.antes * t.aAntes && u < t.len - l * t.giro * t.aLuego) { k = q; que = 'pared'; } }
     const fondo = t.giro ? t.len + t.aLuego : cerrada(cam.J) ? t.len : 1e9; if (du > 0 && (fondo - cam.u) / du < k) { k = (fondo - cam.u) / du; que = t.giro ? 'pared' : 'puerta'; }
     if (k * n > 4.8) { k = 2.2 / n; que = 'suelo'; } const libre = t.lugar === 'cuerpo' ? 99 : t.a, X = tope1(cam.x + dx * k, -libre, libre), Y = que === 'suelo' ? .05 : Math.max(.05, 1.6 + dy * k), U = cam.u + du * k, [mx, mz] = mundo(cam.J, X, U);
-    const mojado = que === 'suelo' && charcos.some(([i, a, b, r]) => i === t.i && Math.hypot(a - X, b - U) < r), id = mojado ? 'g_charco' : que === 'pared' ? t.pared : que === 'puerta' ? 'g_madera' : 'baston';
-    suelto(id, { vol: 1.3, pos: [mx, Y, -mz], eco: t.eco, tono: .9 + Math.random() * .2, ref: 2.4 }); if (id !== 'baston') suelto('baston', { vol: .4, pos: [mx, Y, -mz], eco: t.eco, ref: 2.4 });
+    const mojado = que === 'suelo' && charcos.some(([i, a, b, r]) => i === t.i && Math.hypot(a - X, b - U) < r), golpe = { pos: [mx, Y, -mz], eco: t.eco, ref: 2.4 }, ids = que === 'puerta' ? ['g_madera'] : (mojado ? ['g_charco'] : que === 'pared' ? ['g_latas', 'g_madera'] : []).filter(id => zona(id, t));
+    ids.forEach(id => suelto(id, { ...golpe, vol: 1.3, tono: .9 + Math.random() * .2 })); if (zona('baston', t)) suelto('baston', { ...golpe, vol: ids.length ? .4 : 1.3, tono: ids.length ? 1 : .9 + Math.random() * .2 });
     onda(cam.J, X, Y, U, 19, 1, mojado ? AGUA : LUNA, true); hecho('golpe');
   }
   /* La luz de un punto se apunta una sola vez, cuando la onda va a llegarle; la gráfica la enciende a su hora y la apaga sola (red.js). */
@@ -60,7 +60,7 @@ function monta(raiz, hecho, encaja) {
   /* ---------- La portada y la entrada ---------- */
   // entra: -1 en la portada, de 0 a 1 mientras la cámara pasa entre las dos palabras, 1 ya en la calle
   const IT = Q.length, SUBE = .07, DURA = 4.6; let titulo = null, entra = -1, tic = 0, sig = 1.2, mx = 0, my = 0, ax = 0, ay = 0, espera = 0, rehacer = 0;
-  const fin3 = () => { entra = 1; ciega = 0; if (titulo) { titulo = null; R3.cambia(IT, { p: new Float32Array(ANCHO * 4), n: 1, e: new Uint32Array(2) }); } hecho('dentro'); };
+  const fin3 = () => { entra = 1; ciega = 1.5; if (titulo) { titulo = null; R3.cambia(IT, { p: new Float32Array(ANCHO * 4), n: 1, e: new Uint32Array(2) }); } hecho('dentro'); };
   const cabe = () => { const f = foco(); return [L.c.width / f * Portada.LEJOS, L.c.height / f * Portada.LEJOS]; };
   function acomoda() { // hace el título a la medida de la pantalla y dice dónde quedan sus bordes, en píxeles, para poner el texto debajo
     const [w, h] = cabe(); if (!titulo || Math.abs(titulo.prop / (w / h) - 1) > .015) { titulo = Portada.haz(w, h); R3.cambia(IT, titulo); Portada.enciende(titulo, R3.luz[IT]); R3.toca(IT, 0, titulo.n); }
@@ -76,7 +76,7 @@ function monta(raiz, hecho, encaja) {
   }
   const dosPalabras = (m, zCam) => { if (!titulo || zCam > Portada.Z + 1.2) return []; const [p, e] = titulo.mitad, k = { i: IT, grupos: .75, ve: { modo: [0, 0, 0], marco: [0, 0, 0, 0], esq: [0, 0, 0, 0], corte: [0, 0, 0, 0], marco2: [0, 0], nervio: [0, 0, 0, 0] } }; return [{ ...k, by: m.abre, puntos: [0, p], hilos: [0, e] }, { ...k, by: -m.abre, puntos: [p, titulo.n], hilos: [e, titulo.e.length / 2] }]; };
   function empieza() { // al tocar: suena la calle, las palabras se abren y una onda dibuja solo los primeros metros: lo demás lo descubre el primer golpe de bastón
-    if (entra >= 0) return; clearTimeout(rehacer); L.c.tabIndex = 0; lluvia = suelto('lluvia', { bucle: true, vol: .36 }); pecho = ['latido', 'respiracion'].map(id => suelto(id, { bucle: true, vol: 0, eco: 0 })); removeEventListener('pointermove', asoma3); suelto('baston', { vol: 1, pos: [0, 0, 1], eco: .9, ref: 3 });
+    if (entra >= 0) return; clearTimeout(rehacer); L.c.tabIndex = 0; fondos = Ajustes.fondos().map(id => suelto(id, { bucle: true, vol: id === 'lluvia' && zona(id, T(0)) ? .36 : 0, cada: A(id).cada, ...(id !== 'lluvia' && { eco: FONDO[id] ? 0 : .1 }) })); pecho = fondos.find(h => h.id === 'latido'); removeEventListener('pointermove', asoma3); suelto('baston', { vol: 1, pos: [0, 0, 1], eco: .9, ref: 3 });
     if (QUIETO) { fin3(); onda(0, 0, .05, 2, 9, 1, LUNA, false, true); return; } entra = 0; Portada.onda(titulo, R3.luz[IT], reloj); R3.toca(IT, 0, titulo.n); espera = reloj + .7;
   }
   const asoma3 = e => { mx = e.clientX / L.w * 2 - 1; my = e.clientY / L.h * 2 - 1; };
@@ -87,19 +87,19 @@ function monta(raiz, hecho, encaja) {
     // mirar
     quieto += dt; if (tecla) oGiro = tope1(oGiro + tecla * dt * 1.6, -1.9, 1.9); if (dedo && quieto > 2.5) { oGiro *= Math.exp(-dt * .7); oAlza += (-.04 - oAlza) * dt * .7; }
     const sigue = 1 - Math.exp(-dt * 7); if (m) { giro = m.h; alza = m.alza; } else { giro += (oGiro - giro) * sigue; alza += (oAlza - alza) * sigue; }
-    // a ciegas: la luz de un golpe dura unos cinco segundos; después se va frenando hasta pararse, y no se sigue sin volver a golpear
-    if (!m) ciega += dt; parada = anda && !m && !vel && ciega > 9 ? parada + dt : 0; const avisa = parada > 1.5; if (avisa !== avisada) { avisada = avisa; hecho(avisa ? 'ciega' : 've'); }
+    // a ciegas: el paso se apaga con la luz del golpe (la misma cuenta que red.js) y se para del todo con ella; no se sigue sin volver a golpear
+    if (!m) ciega += dt; parada = anda && !m && !vel && ciega > 5 ? parada + dt : 0; const avisa = parada > 1.5; if (avisa !== avisada) { avisada = avisa; hecho(avisa ? 'ciega' : 've'); }
     // andar: solo mientras se ve; cada lugar más deprisa, y más despacio al llegar a la puerta
-    const fin = LARGO * (vuelta + 1), falta = fin - pos, c0 = camino(pos), t = T(c0.J), r = ritmo(falta, t.v), ve = 1 - tope1((ciega - 5) / 4, 0, 1), meta = anda ? Math.max(Math.min(.42, r), r * marcha) * ve : 0; vel += (meta - vel) * Math.min(1, dt * (anda ? 1.6 : 4)); if ((!anda || !ve) && vel < .01) vel = 0; if (m) vel = 0; pos += vel * dt; andado += vel * dt;
-    const c1 = camino(pos), recto = (t.lugar === 'cuerpo' || Math.abs(c1.h - T(c1.J).g) < .01) && falta > 5 ? 1 : 0; x += (Math.sin(giro) * Math.min(.9, t.a - .6) * recto - x) * dt * .8;
+    const fin = LARGO * (vuelta + 1), falta = fin - pos, c0 = camino(pos), t = T(c0.J), r = ritmo(falta, t.v), ve = tope1((Math.exp(-.5 * Math.max(0, ciega - .8)) - .1) / .9, 0, 1) ** .6, meta = anda ? Math.max(Math.min(.42, r), r * marcha) * ve : 0; vel += (meta - vel) * Math.min(1, dt * (anda && meta > vel ? 3 : 6)); if ((!anda || !ve) && vel < .03) vel = 0; if (m) vel = 0; pos += vel * dt; andado += vel * dt;
+    const c1 = camino(pos), recto = (t.lugar === 'cuerpo' || Math.abs(c1.h - T(c1.J).g) < .01) && falta > 5 ? 1 : 0; x += (Math.sin(giro) * Math.min(.9, t.a - .6) * recto - x) * dt * .8 * Math.min(1, vel / .4); // solo se aparta a un lado mientras anda
     cam = { J: c1.J, h: c1.h, X: c1.X + x * Math.cos(c1.h), Z: c1.Z - x * Math.sin(c1.h) }; if (m) { cam.X += m.x; cam.Z += m.z; } [cam.x, cam.u] = local(cam.J, cam.X, cam.Z); const J = cam.J, h = cam.h + giro, por = (a, b) => mundo(J, a, b);
-    if (t.lugar !== lugar && !muda) { lugar = t.lugar; fondo(lluvia, t.ll[0], 1); lluvia.paso(t.ll[1]); const d = lugar === 'cuerpo'; fondo(pecho[0], d ? 1.5 : 0, d ? 1.6 : .3); fondo(pecho[1], d ? 1.1 : 0, d ? 1.6 : .3); }
-    if (andado > .78) { andado = 0; pie = -pie; if (!muda) { const bajo = t.lugar === 'pasillo' || t.lugar === 'cuerpo'; suelto(bajo ? 'baston' : 'pisada', { vol: bajo ? .12 : .34, pos: [cam.X + pie * .2 * Math.cos(cam.h), 0, -cam.Z + pie * .2 * Math.sin(cam.h)], eco: t.eco * .5, tono: (bajo ? .4 : .85) + Math.random() * .2 }); onda(J, cam.x, 0, cam.u, 3.4, .5, t.lugar === 'cuerpo' ? SANGRE : AGUA); } }
+    if (t.lugar !== lugar && !muda) { lugar = t.lugar; ambiente(t); }
+    if (andado > .78) { andado = 0; pie = -pie; if (!muda) { for (const id in PASOS) if (zona(id, t)) suelto(id, { vol: PASOS[id][0], pos: [cam.X + pie * .2 * Math.cos(cam.h), 0, -cam.Z + pie * .2 * Math.sin(cam.h)], eco: t.eco * .5, tono: PASOS[id][1] + Math.random() * .2 }); onda(J, cam.x, 0, cam.u, 3.4, .5, t.lugar === 'cuerpo' ? SANGRE : AGUA); } }
     // la puerta: la radio se corta en seco, silencio, se abre y es otra vez la calle
     const JP = vuelta * NT + NT - 1, [pX, pZ] = mundo(JP, 0, T(JP).len), dP = Math.hypot(pX - cam.X, pZ - cam.Z);
     if (dP < A('radio').radio && !radio && !muda) radio = Motor.suena('radio', { bucle: true, vol: 0, paso: 240, tono: A('radio').tono, fx: A('radio'), cada: A('radio').cada, pos: [pX, A('radio').y, -pZ], eco: .1 }); if (radio && (ticR -= dt) < 0) { ticR = .07; define(radio, A('radio'), dP, JP - J); }
-    if (falta < CORTE && !muda) { muda = true; for (const q of [radio, lluvia, ...pecho]) q?.vol(0, .003); radio?.parar(.02); radio = null; vivos.forEach(q => q.parar(.01)); vivos.clear(); ondas.length = 0; }
-    if (falta < 1.25 && muda && !abre) { abre = .001; suelto('g_madera', { vol: .7, pos: [pX, 1, -pZ], tono: .6 }); fondo(lluvia, .36, 1.5); lluvia.paso(16000); lugar = 'calle'; }
+    if (falta < CORTE && !muda) { muda = true; for (const q of [radio, ...fondos]) q?.vol(0, .003); radio?.parar(.02); radio = null; vivos.forEach(q => q.parar(.01)); vivos.clear(); ondas.length = 0; }
+    if (falta < 1.25 && muda && !abre) { abre = .001; suelto('g_madera', { vol: .7, pos: [pX, 1, -pZ], tono: .6 }); ambiente(T(0), 1.5); lugar = 'calle'; }
     if (abre > 0) { abre = Math.min(1, abre + dt * .55); giraHoja((1 - (1 - abre) ** 2) * 1.75); }
     if (pos > fin + 4) { vuelta++; muda = false; abre = 0; giraHoja(0); }
     Motor.oyente(cam.X, 1.6, -cam.Z, Math.sin(h), -Math.cos(h));
@@ -110,7 +110,7 @@ function monta(raiz, hecho, encaja) {
       q.nitido = define(q, a, d, Math.abs(j - J)); if (a.bucle && !a.mudo && (q.prox -= pasa) < 0) { const e = q.nivel(); q.prox = .5 + Math.random() * .5; if (e > .1) onda(j, a.x, a.y, a.u, 2 + e * 4.5, .35 + e * .6, a.color); }
     }); } vivos.forEach((q, k) => { if (!abiertos.has(k)) { q.parar(1); vivos.delete(k); } }); }
     const qP = Q[NT - 1]; if (radio && (radio.prox = (radio.prox ?? 0) - dt) < 0) { radio.prox = .45; onda(JP, 0, 1.4, T(JP).len - .1, 2.4 + radio.nivel() * 6, 1, SODIO); }
-    if (t.lugar === 'cuerpo' && !muda) { const n = pecho[0].nivel(); if (n > .5 && latia <= .5) onda(J, cam.x, 1.25, cam.u, 17, .95, SANGRE); latia = n; }
+    if (t.lugar === 'cuerpo' && !muda) { const n = pecho.nivel(); if (n > .5 && latia <= .5) onda(J, cam.x, 1.25, cam.u, 17, .95, SANGRE); latia = n; }
     const veo = []; for (let j = J - 1; j <= J + 1; j++) if (j >= 0 && paso(J, j)) veo.push(j);
     if ((ticM -= dt) < 0) { ticM = .12; const h = R3.luz[NT - 1], on = radio && !muda, w = on ? .1 + radio.nivel() * .08 : 0, k = qP.celdas[qP.celdas.length - 1]; if (on || muda && !abre) { for (let i = nMira, m = i * 4; i < qP.n; i++, m += 4) { [fuerza] = luzAhora(h, m, reloj); if (!on) h[m + 1] = h[m + 3] = 0; else if (fuerza < w && h[m] <= reloj) { h[m] = h[m + 2] = reloj; h[m + 1] = 0; h[m + 3] = SODIO * 8 + w * 2; } } R3.toca(NT - 1, nMira, qP.n); k.hasta = Math.max(k.hasta, reloj + 2); } }
     // las ondas encienden lo que tocan
@@ -121,7 +121,7 @@ function monta(raiz, hecho, encaja) {
     }
     // dibujar
     // brasa: el cuerpo nunca está del todo a oscuras, late; se apaga con el silencio de antes de la puerta
-    const late = pecho[0].nivel(); brasa += ((t.lugar === 'cuerpo' && !muda ? .75 + Math.min(1, late) * .6 : 0) - brasa) * Math.min(1, dt * (muda ? 5 : 3));
+    const late = pecho.nivel(); brasa += ((t.lugar === 'cuerpo' && !muda ? .75 + Math.min(1, late) * .6 : 0) - brasa) * Math.min(1, dt * (muda ? 5 : 3));
     const tc = T(J), asoma = tope1((cam.u - 7) / 7, 0, 1), capas = veo.map(j => {
       const i = mod(j, NT), tj = T(j), vivo = tj.lugar === 'cuerpo', niebla = vivo && j >= J, ida = j > J, g = ida ? tc.giro : tc.antes, uCam = ida ? cam.u - tc.len : cam.u;
       return { i, bx: ox(j), bz: oz(j), brasa: vivo ? brasa : 0, ...trozos(j, vivo && brasa > .01, h), ve: { modo: [j === J ? 0 : 1, niebla ? 1 : 0, nOjo], marco: [ox(J) + tc.X, oz(J) + tc.Z, tc.c, tc.sn], esq: [g, tc.a, ida ? tc.len - tc.aLuego : tc.aAntes, ida ? 1 : 0], corte: [cam.x, cam.u, ida ? tc.len : 0, mod(Math.min(J, j), NT) === NT - 1 ? .55 : 1.15], marco2: [tj.sn, tj.c], nervio: [ox(j) + tj.X, oz(j) + tj.Z, uCam, j === J ? asoma : 0] } };

@@ -31,6 +31,7 @@ window.SONIDOS = {
   // Lo que hace quien camina
   baston:      { nombre: 'Bastón',                   bucle: false },
   pisada:      { nombre: 'Pisada',                   bucle: false },
+  baston2:     { nombre: 'Pisada dentro',            bucle: false },
   g_madera:    { nombre: 'Bastón en madera',         bucle: false },
   g_chapa:     { nombre: 'Bastón en chapa',          bucle: false },
   g_latas:     { nombre: 'Bastón en ladrillo y tubos', bucle: false },

@@ -1,10 +1,10 @@
 /* EL RECORRIDO, común al paseo y al plano de /admin. Coordenadas de cada tramo: x (metros a la derecha del centro), y (altura), u (metros andados dentro del tramo). */
 const LUNA = 0, SODIO = 1, AGUA = 2, SANGRE = 3;
-const LUGAR = { // media anchura, paso (m/s), eco del bastón, lluvia [volumen, filtro], qué suena al golpear la pared, radio del giro
-  calle:    { nombre: 'Calle', a: 4.6, v: 1.5, eco: .8, ll: [.36, 16000], pared: 'g_latas', r: 2.4 },
-  callejon: { nombre: 'Callejón', a: 1.6, v: 1.65, eco: .5, ll: [.3, 6000], pared: 'g_madera', r: 1.1 },
-  pasillo:  { nombre: 'Pasillo', a: 1.1, v: 1.75, eco: .16, ll: [.2, 420], pared: 'g_madera', r: .8 },
-  cuerpo:   { nombre: 'Cuerpo', a: .95, v: 1.75, eco: .4, ll: [0, 200], pared: 'g_madera', r: .8 },
+const LUGAR = { // media anchura, paso (m/s), eco del bastón, lluvia [volumen, filtro], radio del giro
+  calle:    { nombre: 'Calle', a: 4.6, v: 1.5, eco: .8, ll: [.36, 16000], r: 2.4 },
+  callejon: { nombre: 'Callejón', a: 1.6, v: 1.65, eco: .5, ll: [.3, 6000], r: 1.1 },
+  pasillo:  { nombre: 'Pasillo', a: 1.1, v: 1.75, eco: .16, ll: [.2, 420], r: .8 },
+  cuerpo:   { nombre: 'Cuerpo', a: .95, v: 1.75, eco: .4, ll: [.2, 420], r: .8 },
 };
 // Lugar, metros y giro al final (1 derecha, -1 izquierda). Los giros tienen que sumar 0. El último acaba en la puerta.
 const TRAMOS = [['calle', 30, 1], ['calle', 24, -1], ['calle', 22, -1], ['callejon', 16, 1], ['callejon', 18, -1], ['pasillo', 12, 1], ['pasillo', 10, 0], ['cuerpo', 30, 0]];
@@ -20,8 +20,16 @@ const SITIOS = Object.fromEntries([
   ['timbre', 5, -1.05, 1.5, 3, LUNA, .8, 8, [4, 7]], ['tele', 5, 1.1, 1, 8, LUNA, 1.2, 9], ['reloj', 6, 1.05, 1.8, 4, SODIO, 1.6, 7], ['golpes', 6, -1.1, 1.2, 8, SODIO, 1.2, 8, [2, 4]],
   ['radio', 7, 0, 1.3, 30, SODIO, 1.2, 22],
 ].map(([id, tramo, x, y, u, color, vol, radio, cada]) => [id, { tramo, x, y, u, color, vol, radio, cada: cada || [2, 5], puerta: id === 'radio' }]));
-// Sonidos que no están en un punto: van contigo
-const AMBIENTE = { lluvia: 'En calles, callejones y, apagada, en el pasillo', latido: 'En todo el tramo del cuerpo', respiracion: 'En todo el tramo del cuerpo', pisada: 'Cada paso en la calle', baston: 'Cada golpe en el suelo', g_charco: 'Golpe en un charco', g_latas: 'Golpe en una casa de la calle', g_madera: 'Golpe en valla, pared o puerta' };
+// Sonidos que no están en un punto: van contigo. zonas: en qué lugares suenan al empezar (se cambia en /admin). cuando: los que no suenan de fondo, sino con algo que haces. En /admin se pueden añadir más
+const AMBIENTE = {
+  lluvia: { zonas: ['calle', 'callejon', 'pasillo'] }, latido: { zonas: ['cuerpo'] }, respiracion: { zonas: ['cuerpo'] },
+  pisada: { zonas: ['calle', 'callejon'], cuando: 'Cada paso' }, baston2: { zonas: ['pasillo', 'cuerpo'], cuando: 'Cada paso' }, baston: { zonas: ['calle', 'callejon', 'pasillo', 'cuerpo'], cuando: 'Cada golpe en el suelo' },
+  g_charco: { zonas: ['calle', 'callejon'], cuando: 'Cada golpe en un charco' }, g_latas: { zonas: ['calle'], cuando: 'Cada golpe en una pared' }, g_madera: { zonas: ['callejon', 'pasillo', 'cuerpo'], cuando: 'Cada golpe en una pared' },
+};
+const PASOS = { pisada: [.34, .85], baston2: [.12, .4] }; // volumen y tono de los sonidos de cada paso
+const suenaEn = (a, lugar) => (a.zonas || []).includes(lugar);
+// Los que suenan de fondo: [volumen, filtro] en cada lugar
+const FONDO = { lluvia: t => t.ll, latido: () => [1.5, 20000], respiracion: () => [1.1, 20000] }, fondoDe = (id, a, t) => { const [v, f] = FONDO[id] ? FONDO[id](t) : [.6, 20000]; return [suenaEn(a, t.lugar) ? v : 0, f]; };
 
 const Recorrido = (() => {
   // El eje del cuerpo: a u metros de profundidad, cuánto se aparta del centro y hacia dónde mira. Sale recto del pasillo y llega recto a la puerta

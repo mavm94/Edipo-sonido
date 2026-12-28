@@ -3,9 +3,10 @@
 window.Ajustes = (() => {
   const BASE = { vol: 1, reverb: 1, tono: 1, graves: 0, agudos: 0, dist: 0, rep: 0, filtro: 'ninguno', mudo: false }, CLAVE = 'edipo.ajustes';
   const oyen = new Set(), blobs = new Map(), hechos = new Map(), cola = new Map(); let mios = {}, base = null, servidor = false, estado = 'navegador';
-  const original = id => { const s = SONIDOS[id] ??= {}; s.b0 ??= !!s.bucle; return { ...BASE, nombre: s.nombre || 'Sonido nuevo', bucle: s.b0, ...SITIOS[id] }; };
+  const original = id => { const s = SONIDOS[id] ??= {}; s.b0 ??= !!s.bucle; return { ...BASE, nombre: s.nombre || 'Sonido nuevo', bucle: s.b0, ...SITIOS[id], ...(AMBIENTE[id] && { zonas: AMBIENTE[id].zonas }) }; };
   const de = id => { let a = hechos.get(id); if (!a) { a = { ...original(id), ...mios[id] }; if (a.tramo >= TRAMOS.length) a.tramo = TRAMOS.length - 1; hechos.set(id, a); SONIDOS[id].bucle = a.bucle; } return a; };
   const situados = () => [...new Set([...Object.keys(SITIOS), ...Object.keys(mios)])].filter(id => { const a = de(id); return a.radio && !a.quitado && (SITIOS[id] || a.nuevo); });
+  const contigo = () => [...Object.keys(AMBIENTE), ...Object.keys(mios).filter(id => { const a = de(id); return a.nuevo && a.contigo && !a.quitado; })], fondos = () => contigo().filter(id => !AMBIENTE[id]?.cuando);
   const avisa = (id, que) => oyen.forEach(f => f(id, que)), di = e => { if (estado !== e) { estado = e; avisa(null, 'estado'); } };
   // Todas las llamadas llevan la cabecera X-Edipo, que otra web no puede mandar en tu nombre
   const api = async (m, u, cuerpo, tipo) => { const r = await fetch('/api/' + u, { method: m, headers: { 'X-Edipo': '1', ...(cuerpo ? { 'Content-Type': tipo || 'application/json' } : {}) }, body: cuerpo && !tipo ? JSON.stringify(cuerpo) : cuerpo }); const j = await r.json().catch(() => ({})); if (!r.ok) { if (r.status === 401) di('sesion'); throw Object.assign(Error(j.error || 'El servidor no responde'), { status: r.status }); } return j; };
@@ -26,7 +27,7 @@ window.Ajustes = (() => {
   const sinAudio = id => { const v = { ...mios[id] }; delete v.audio; return v; };
   const audioFuera = async id => { if (servidor) await api('DELETE', 'audio/' + id); else if (blobs.has(id)) await alm('readwrite', s => s.delete(id)); blobs.delete(id); mios[id] = sinAudio(id); };
   return {
-    de, situados, listo, api, cambia: (id, c, que) => pon(id, { ...mios[id], ...c }, que), blob: id => blobs.get(id), tocado: id => Object.keys(mios[id] || {}).length > 0,
+    de, situados, contigo, fondos, listo, api, cambia: (id, c, que) => pon(id, { ...mios[id], ...c }, que), blob: id => blobs.get(id), tocado: id => Object.keys(mios[id] || {}).length > 0,
     ruta: id => servidor && de(id).audio ? '/audio/' + de(id).audio.f : '', get servidor() { return servidor; }, get estado() { return estado; }, reintenta: () => { di('guardado'); [...cola.keys()].forEach(sube); },
     async graba(id, f) { let audio = { nombre: f.name, tam: f.size }; if (servidor) audio = (await api('PUT', 'audio/' + id + '?nombre=' + encodeURIComponent(f.name), f, 'application/octet-stream')).audio; else { await alm('readwrite', s => s.put(f, id)); blobs.set(id, f); } pon(id, { ...mios[id], audio }, 'audio'); },
     async borraAudio(id) { await audioFuera(id); pon(id, sinAudio(id), 'audio'); }, async original(id) { await audioFuera(id); pon(id, {}, 'audio'); },
