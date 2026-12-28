@@ -14,6 +14,13 @@ window.Motor = (() => {
     x ||= Sintesis.ids.includes(id.replace(/\d+$/, '')) ? Sintesis.haz(id) : new Float32Array(Sintesis.SR), b = new AudioBuffer({ length: x.length, sampleRate: Sintesis.SR, numberOfChannels: 1 });
     b.copyToChannel(x, 0); return { b, e: envolvente(b) };
   }
+  // Un audio subido suele venir mucho más fuerte que los bocetos, y varios juntos se rompían: se pone a su mismo nivel medio (sin contar los silencios) al cargarlo. El archivo no se toca
+  function iguala(b, medio = .12, pico = .9) {
+    const d = Array.from({ length: b.numberOfChannels }, (_, i) => b.getChannelData(i)), T = Math.round(b.sampleRate * .4), t = []; let m = 0;
+    for (let i = 0; i < b.length; i += T) { let e = 0, n = 0; for (const x of d) for (let j = i; j < Math.min(b.length, i + T); j++) { const v = x[j]; e += v * v; n++; if (v > m) m = v; else if (-v > m) m = -v; } t.push(e / n); }
+    const corte = Math.max(...t) * .01, l = t.filter(e => e >= corte), r = Math.sqrt(l.reduce((a, e) => a + e, 0) / l.length); if (!r) return b;
+    const g = Math.min(medio / r, pico / m, 6); for (const x of d) for (let i = 0; i < x.length; i++) x[i] *= g; return b;
+  }
   // Devuelve el sonido ya, o una promesa si es un archivo que aún se carga
   function carga(id) {
     if (listos[id]) return listos[id];
@@ -21,7 +28,7 @@ window.Motor = (() => {
     if (!ruta) return listos[id] = obrero && Sintesis.ids.includes(id.replace(/\d+$/, '')) ? aparte(id) : boceto(id);
     return listos[id] = (propio ? propio.arrayBuffer() : fetch(ruta).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }))
       .then(a => new Promise((si, no) => new OfflineAudioContext(1, 1, 44100).decodeAudioData(a, si, no)))
-      .then(b => listos[id] = { b, e: envolvente(b) })
+      .then(iguala).then(b => listos[id] = { b, e: envolvente(b) })
       .catch(err => { console.warn(`No se pudo abrir "${ruta}" (${err.message || err}). Suena el boceto.`); return listos[id] = boceto(id); });
   }
   function despierta() {
@@ -29,7 +36,10 @@ window.Motor = (() => {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       salida = ctx.createGain(); const c = ctx.createDynamicsCompressor(); medidor = ctx.createAnalyser(); medidor.fftSize = 1024;
       c.threshold.value = -16; c.ratio.value = 5;
-      salida.connect(c).connect(medidor).connect(ctx.destination);
+      // Al final, una red para que nada pase del máximo: un limitador y una curva que solo dobla los picos por encima de 0,8
+      const li = ctx.createDynamicsCompressor(), baja = ctx.createGain(), red = ctx.createWaveShaper(), cu = new Float32Array(4097); li.threshold.value = -6; li.knee.value = 0; li.ratio.value = 20; li.attack.value = .001; li.release.value = .12; baja.gain.value = .25 * 10 ** (-3.42 / 20); // el compresor del navegador sube 3,42 dB por su cuenta
+      for (let i = 0; i < 4097; i++) { const v = (i / 2048 - 1) * 4, a = Math.abs(v); cu[i] = a < .8 ? v : Math.sign(v) * (.8 + .18 * Math.tanh((a - .8) / .18)); } red.curve = cu;
+      salida.connect(c).connect(li).connect(baja).connect(red).connect(medidor).connect(ctx.destination);
       sala = ctx.createConvolver(); const n = ctx.sampleRate * 2.4, ir = ctx.createBuffer(2, n, ctx.sampleRate);
       for (let k = 0; k < 2; k++) { const d = ir.getChannelData(k); let y = 0; for (let i = 0; i < n; i++) { const t = i / n, a = .75 - .65 * t; y += ((Math.random() * 2 - 1) - y) * a; d[i] = y * (1 - t) ** 3.5; } }
       sala.buffer = ir; sala.connect(salida); salida.gain.value = mudo ? 0 : 1;
