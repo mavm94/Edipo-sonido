@@ -11,7 +11,7 @@ function montaAdmin(raiz) {
     <footer class="vidrio"><button type="button" class="anda">Andar y escuchar</button><input type="range" id="momento" min="0" max="${LARGO - .1}" step=".1" value="1" aria-label="Momento del recorrido"><output for="momento"></output></footer>`;
   const $ = s => raiz.querySelector(s), svg = $('.plano svg'), G = Object.fromEntries(['suelo', 'aros', 'ruta', 'quien', 'nombres'].map(k => [k, $('.' + k)])), radar = $('.radar svg'), lona = $('.plano canvas'), nets = barrio().Q, R3 = red(lona, nets), panel = $('.panel'), mando = $('#momento');
   let sel = null, s = 1, va = false, vista = null, W = 0, H = 0, sesion = !Ajustes.servidor, fallo = '', previa = null, pasoD = 0, abierto = false;
-  const TINTA = { calle: [62, 84, 140], callejon: [40, 104, 112], pasillo: [150, 98, 38], cuerpo: [150, 34, 58] }; nets.forEach((q, i) => { const t = TINTA[TR[i].lugar]; for (let n = 0; n < q.n; n++) R3.luz[i].set([...t, 255], n * 4); });
+  const TINTA = { calle: [62, 84, 140], callejon: [40, 104, 112], pasillo: [150, 98, 38], cuerpo: [150, 34, 58] }, COLOR = nets.map((_, i) => TINTA[TR[i].lugar].map(v => v / 255));
   const puede = () => sesion;
 
   /* ---------- El tiempo y el lado ---------- */
@@ -32,7 +32,7 @@ function montaAdmin(raiz) {
   const poli = l => 'M' + l.map(p => pr(...p).map(n => n.toFixed(1)).join(' ')).join('L');
   function dibujaSuelo() {
     const d = Math.min(2, devicePixelRatio || 1); if (lona.width !== Math.round(W * d) || lona.height !== Math.round(H * d)) { lona.width = Math.round(W * d); lona.height = Math.round(H * d); }
-    R3.dibuja({ plano: true, x: vista.x, z: vista.z, m: vista.v ? [1, 0, 0, 1] : [0, 1, -1, 0], f: vista.k * d, d }, nets.map((_, i) => ({ i }))); let textos = '';
+    R3.dibuja({ plano: true, x: vista.x, z: vista.z, m: vista.v ? [1, 0, 0, 1] : [0, 1, -1, 0], f: vista.k * d, d }, nets.map((_, i) => ({ i, tinta: COLOR[i] }))); let textos = '';
     const [px, py] = pr(...mundo(NT - 1, 0, TR[NT - 1].len)); textos += `<path class="puerta" d="${poli([mundo(NT - 1, -1, TR[NT - 1].len), mundo(NT - 1, 1, TR[NT - 1].len)])}"/><text x="${vista.v ? px + 14 : Math.min(px + 8, W - 58)}" y="${py + (vista.v ? -14 : 36)}">Puerta</text>`; const [ix, iy] = pr(0, 0); textos += `<text x="${ix}" y="${iy + (vista.v ? 26 : 26)}" text-anchor="middle">Inicio</text>`;
     G.suelo.innerHTML = textos;
   }

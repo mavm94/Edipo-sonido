@@ -7,15 +7,18 @@ window.Motor = (() => {
     for (let i = 0; i < e.length; i++) { let v = 0; for (let j = i * p; j < Math.min(d.length, (i + 1) * p); j += 4) v = Math.max(v, Math.abs(d[j])); e[i] = v; m = Math.max(m, v); }
     return e.map(v => v / m);
   };
-  function boceto(id) {
-    const x = Sintesis.ids.includes(id.replace(/\d+$/, '')) ? Sintesis.haz(id) : new Float32Array(Sintesis.SR), b = new AudioBuffer({ length: x.length, sampleRate: Sintesis.SR, numberOfChannels: 1 });
+  // Los bocetos se calculan en otro hilo; si el navegador no deja, en este
+  let obrero = null; const esperan = new Map(); try { obrero = new Worker('obrero.js'); obrero.onmessage = ({ data }) => { esperan.get(data.id)?.(data.x); esperan.delete(data.id); }; obrero.onerror = () => { obrero = null; esperan.forEach(f => f()); esperan.clear(); }; } catch { }
+  const aparte = id => new Promise(si => { esperan.set(id, si); obrero.postMessage(id); }).then(x => listos[id] = boceto(id, x));
+  function boceto(id, x) {
+    x ||= Sintesis.ids.includes(id.replace(/\d+$/, '')) ? Sintesis.haz(id) : new Float32Array(Sintesis.SR), b = new AudioBuffer({ length: x.length, sampleRate: Sintesis.SR, numberOfChannels: 1 });
     b.copyToChannel(x, 0); return { b, e: envolvente(b) };
   }
   // Devuelve el sonido ya, o una promesa si es un archivo que aún se carga
   function carga(id) {
     if (listos[id]) return listos[id];
     const propio = window.Ajustes?.blob(id), ruta = propio ? propio.name : window.Ajustes?.ruta(id) || window.SONIDOS[id]?.archivo;
-    if (!ruta) return listos[id] = boceto(id);
+    if (!ruta) return listos[id] = obrero && Sintesis.ids.includes(id.replace(/\d+$/, '')) ? aparte(id) : boceto(id);
     return listos[id] = (propio ? propio.arrayBuffer() : fetch(ruta).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }))
       .then(a => new Promise((si, no) => new OfflineAudioContext(1, 1, 44100).decodeAudioData(a, si, no)))
       .then(b => listos[id] = { b, e: envolvente(b) })

@@ -14,5 +14,5 @@
   $('mudo').onclick = () => { Motor.mudo = !Motor.mudo; $('mudo').textContent = Motor.mudo ? 'Oír' : 'Silenciar'; $('mudo').setAttribute('aria-pressed', Motor.mudo); };
   const admin = /\/admin\/?$/.test(location.pathname) || location.hash === '#admin'; addEventListener('hashchange', () => location.reload());
   if (admin) { document.title = 'Plano de sonidos'; $('entrar').hidden = true; Ajustes.listo.then(() => montaAdmin($('admin'))); }
-  Ajustes.listo.then(() => Motor.prepara([...Ajustes.situados(), ...Object.keys(AMBIENTE)]));
+  Ajustes.listo.then(() => Motor.prepara([...Object.keys(AMBIENTE), ...Ajustes.situados()]));
 }
