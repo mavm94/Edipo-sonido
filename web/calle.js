@@ -22,7 +22,7 @@ function monta(raiz, hecho, encaja) {
   const paso = (J, J2) => { if (J === J2) return true; const a = Math.min(J, J2); return Math.abs(J - J2) === 1 && !cerrada(a); };
   const sitios = Ajustes.situados();
   const ondas = [], TENUE = .07, onda = (J, ox_, y, u, alcance, fuerza, c, propia, tap = propia) => { if (!tap) fuerza *= TENUE; /* sin golpe de bastón, apenas un rastro */ const [X, Z] = mundo(J, ox_, u); ondas.push({ J, x: ox_, u, X, y, Z, r: 0, alcance, fuerza, c, propia, tap, toca: new Set(), vistas: new Set() }); };
-  const vivos = new Map(); let fondos = [], pecho = null, radio = null, lugar = ''; const zona = (id, t) => suenaEn(A(id), t.lugar), ambiente = (t, k) => fondos.forEach(h => { const [v, f] = fondoDe(h.id, A(h.id), t); h.paso(f); fondo(h, v, k || (!v ? .3 : h.id === 'lluvia' ? 1 : 1.6)); });
+  let miraG = 0, miraA = 0; const vivos = new Map(); let fondos = [], pecho = null, radio = null, lugar = ''; const zona = (id, t) => suenaEn(A(id), t.lugar), ambiente = (t, k) => fondos.forEach(h => { const [v, f] = fondoDe(h.id, A(h.id), t); h.paso(f); fondo(h, v, k || (!v ? .3 : h.id === 'lluvia' ? 1 : 1.6)); });
   const define = (h, a, d, esquinas) => { const q = comoSuena(a, d, esquinas); h.paso(q.paso); h.vol(q.vol, .15); h.eco(q.eco); return q.nitido; };
   const foco = () => Math.max(L.c.width * .55, L.c.height * .72), raton = { x: 0, y: 0 };
   function golpea() {
@@ -59,7 +59,7 @@ function monta(raiz, hecho, encaja) {
   let ticS = 0, ticM = 0, ticR = 0;
   /* ---------- La portada y la entrada ---------- */
   // entra: -1 en la portada, de 0 a 1 mientras la cámara pasa entre las dos palabras, 1 ya en la calle
-  const IT = Q.length, SUBE = .07, DURA = 4.6; let titulo = null, entra = -1, tic = 0, sig = 1.2, mx = 0, my = 0, ax = 0, ay = 0, espera = 0, rehacer = 0;
+  const IT = Q.length, SUBE = .07, DURA = 5.6, veDe = c => tope1((Math.exp(-.5 * Math.max(0, c - .8)) - .1) / .9, 0, 1) ** .6; let titulo = null, entra = -1, tic = 0, sig = 1.2, mx = 0, my = 0, ax = 0, ay = 0, espera = 0, rehacer = 0;
   const fin3 = () => { entra = 1; ciega = 1.5; if (titulo) { titulo = null; R3.cambia(IT, { p: new Float32Array(ANCHO * 4), n: 1, e: new Uint32Array(2) }); } hecho('dentro'); };
   const cabe = () => { const f = foco(); return [L.c.width / f * Portada.LEJOS, L.c.height / f * Portada.LEJOS]; };
   function acomoda() { // hace el título a la medida de la pantalla y dice dónde quedan sus bordes, en píxeles, para poner el texto debajo
@@ -67,30 +67,33 @@ function monta(raiz, hecho, encaja) {
     const e = L.w / w; encaja?.({ ancho: titulo.a * 2 * e, izq: L.w / 2 - titulo.a * e, pie: L.h * (.5 - SUBE) + (1.6 - titulo.abajo) * e });
   }
   // Lo que la portada añade a la cámara: cuánto está detrás de su sitio y cuánto se mece
+  const LLEGA = () => anda ? T(0).v * marcha * veDe(1.5) : 0; // a qué velocidad acaba el vuelo: la de andar en ese momento
   function mece(dt) {
-    if (entra >= 0) { entra = Math.min(1, entra + dt / DURA); if (entra >= 1) { fin3(); vel = T(0).v * marcha; return null; } }
-    const q = Math.max(0, entra), D = Portada.LEJOS + pos - Portada.Z, a = T(0).v * marcha * DURA / D, s = q * q * (3 - 2 * q) + a * q * q * (q - 1), libre = QUIETO ? 0 : Math.max(0, 1 - q * 3.5), k = 1 - Math.exp(-dt * 3); // llega con la velocidad de andar: no hay tirón
+    if (entra >= 0) { entra = Math.min(1, entra + dt / DURA); if (entra >= 1) { fin3(); vel = LLEGA(); return null; } }
+    const q = Math.max(0, entra), D = Portada.LEJOS + pos - Portada.Z, a = LLEGA() * DURA / D, s = q ** 3 * (10 - 15 * q + 6 * q * q) + a * q ** 3 * (-4 + 7 * q - 3 * q * q), libre = QUIETO ? 0 : Math.max(0, 1 - q * 3.5), k = 1 - Math.exp(-dt * 3); // llega con la velocidad de andar y sin estar frenando: no hay tirón
     ax += ((mx * .9 + Math.sin(reloj * .31) * .35) * libre - ax) * k; ay += ((-my * .5 + Math.sin(reloj * .23) * .2) * libre - ay) * k; const suave = libre * libre * (3 - 2 * libre), z = -D * (1 - s);
     if (reloj > sig && entra < 0) { sig = reloj + 7; Portada.onda(titulo, R3.luz[IT], reloj); R3.toca(IT, 0, titulo.n); } if (reloj > tic) { tic = reloj + .2; if (Portada.reposa(titulo, R3.luz[IT], reloj)) R3.toca(IT, 0, titulo.n); }
-    const x = ax * suave, y = ay * suave, dist = Portada.LEJOS; return { x, y, z, h: Math.atan2(-x, dist), alza: Math.atan2(-y, dist) - Math.atan(SUBE * L.c.height / foco()) * suave, abre: QUIETO ? 0 : 1.1 * q * q * (3 - 2 * q) ** 2 };
+    const x = ax * suave, y = ay * suave, dist = Portada.LEJOS; return { x, y, z, h: Math.atan2(-x, dist), alza: Math.atan2(-y, dist) - Math.atan(SUBE * L.c.height / foco()) * suave, abre: QUIETO ? 0 : 1.1 * tope1(q * 1.08, 0, 1) ** 2 * (3 - 2 * tope1(q * 1.08, 0, 1)) ** 2 };
   }
   const dosPalabras = (m, zCam) => { if (!titulo || zCam > Portada.Z + 1.2) return []; const [p, e] = titulo.mitad, k = { i: IT, grupos: .75, ve: { modo: [0, 0, 0], marco: [0, 0, 0, 0], esq: [0, 0, 0, 0], corte: [0, 0, 0, 0], marco2: [0, 0], nervio: [0, 0, 0, 0] } }; return [{ ...k, by: m.abre, puntos: [0, p], hilos: [0, e] }, { ...k, by: -m.abre, puntos: [p, titulo.n], hilos: [e, titulo.e.length / 2] }]; };
   function empieza() { // al tocar: suena la calle, las palabras se abren y una onda dibuja solo los primeros metros: lo demás lo descubre el primer golpe de bastón
-    if (entra >= 0) return; clearTimeout(rehacer); L.c.tabIndex = 0; fondos = Ajustes.fondos().map(id => suelto(id, { bucle: true, vol: id === 'lluvia' && zona(id, T(0)) ? .36 : 0, cada: A(id).cada, ...(id !== 'lluvia' && { eco: FONDO[id] ? 0 : .1 }) })); pecho = fondos.find(h => h.id === 'latido'); removeEventListener('pointermove', asoma3); suelto('baston', { vol: 1, pos: [0, 0, 1], eco: .9, ref: 3 });
-    if (QUIETO) { fin3(); onda(0, 0, .05, 2, 9, 1, LUNA, false, true); return; } entra = 0; Portada.onda(titulo, R3.luz[IT], reloj); R3.toca(IT, 0, titulo.n); espera = reloj + .7;
+    if (entra >= 0) return; clearTimeout(rehacer); L.c.tabIndex = 0; fondos = Ajustes.fondos().map(id => suelto(id, { bucle: true, vol: id === 'lluvia' && zona(id, T(0)) ? .36 : 0, cada: A(id).cada, ...(id !== 'lluvia' && { eco: FONDO[id] ? 0 : .1 }) })); pecho = fondos.find(h => h.id === 'latido'); removeEventListener('pointermove', asoma3); Motor.entrada(QUIETO ? 5 : DURA + 3.4); suelto('baston', { directo: true, vol: .8, pos: [0, 0, 1], eco: .9, ref: 3 });
+    if (QUIETO) { fin3(); onda(0, 0, .05, 2, 9, 1, LUNA, false, true); return; } entra = 0; Portada.onda(titulo, R3.luz[IT], reloj); R3.toca(IT, 0, titulo.n); espera = reloj + 1.7;
   }
   const asoma3 = e => { mx = e.clientX / L.w * 2 - 1; my = e.clientY / L.h * 2 - 1; };
   const L = lienzo(raiz, (L, dt) => {
+    L.vuelo = entra >= 0 && entra < 1; if (L.vuelo) dt = Math.min(dt, .034); // en el vuelo, si algo tarda, la cámara espera en vez de saltar
     reloj += dt; const m = entra < 1 ? mece(dt) : null;
     if (m && espera && reloj > espera) { espera = 0; onda(0, 0, .05, 0, 9, 1, LUNA, false, true); ondas[ondas.length - 1].v = 2.8; }
     if (entra < 0) { R3.dibuja({ x: m.x, y: 1.6 + m.y, z: pos + m.z, h: m.h, alza: m.alza, f: foco(), d: L.d, t: QUIETO ? 0 : reloj, ahora: reloj }, dosPalabras(m, pos + m.z)); return; }
     // mirar
     quieto += dt; if (tecla) oGiro = tope1(oGiro + tecla * dt * 1.6, -1.9, 1.9); if (dedo && quieto > 2.5) { oGiro *= Math.exp(-dt * .7); oAlza += (-.04 - oAlza) * dt * .7; }
-    const sigue = 1 - Math.exp(-dt * 7); if (m) { giro = m.h; alza = m.alza; } else { giro += (oGiro - giro) * sigue; alza += (oAlza - alza) * sigue; }
+    const sigue = 1 - Math.exp(-dt * 7); { // en la segunda mitad del vuelo la mirada pasa poco a poco a ser tuya: al llegar ya está donde apuntas
+      const w = m ? tope1((entra - .4) / .6, 0, 1) : 1, k = w * w * (3 - 2 * w); miraG += (oGiro * k - miraG) * sigue; miraA += (oAlza * k - miraA) * sigue; giro = (m ? m.h : 0) + miraG; alza = (m ? m.alza : 0) + miraA; }
     // a ciegas: el paso se apaga con la luz del golpe (la misma cuenta que red.js) y se para del todo con ella; no se sigue sin volver a golpear
     if (!m) ciega += dt; parada = anda && !m && !vel && ciega > 5 ? parada + dt : 0; const avisa = parada > 1.5; if (avisa !== avisada) { avisada = avisa; hecho(avisa ? 'ciega' : 've'); }
     // andar: solo mientras se ve; cada lugar más deprisa, y más despacio al llegar a la puerta
-    const fin = LARGO * (vuelta + 1), falta = fin - pos, c0 = camino(pos), t = T(c0.J), r = ritmo(falta, t.v), ve = tope1((Math.exp(-.5 * Math.max(0, ciega - .8)) - .1) / .9, 0, 1) ** .6, meta = anda ? Math.max(Math.min(.42, r), r * marcha) * ve : 0; vel += (meta - vel) * Math.min(1, dt * (anda && meta > vel ? 3 : 6)); if ((!anda || !ve) && vel < .03) vel = 0; if (m) vel = 0; pos += vel * dt; andado += vel * dt;
+    const fin = LARGO * (vuelta + 1), falta = fin - pos, c0 = camino(pos), t = T(c0.J), r = ritmo(falta, t.v), ve = veDe(ciega), meta = anda ? Math.max(Math.min(.42, r), r * marcha) * ve : 0; vel += (meta - vel) * Math.min(1, dt * (anda && meta > vel ? 3 : 6)); if ((!anda || !ve) && vel < .03) vel = 0; if (m) vel = 0; pos += vel * dt; andado += vel * dt;
     const c1 = camino(pos), recto = (t.lugar === 'cuerpo' || Math.abs(c1.h - T(c1.J).g) < .01) && falta > 5 ? 1 : 0; x += (Math.sin(giro) * Math.min(.9, t.a - .6) * recto - x) * dt * .8 * Math.min(1, vel / .4); // solo se aparta a un lado mientras anda
     cam = { J: c1.J, h: c1.h, X: c1.X + x * Math.cos(c1.h), Z: c1.Z - x * Math.sin(c1.h) }; if (m) { cam.X += m.x; cam.Z += m.z; } [cam.x, cam.u] = local(cam.J, cam.X, cam.Z); const J = cam.J, h = cam.h + giro, por = (a, b) => mundo(J, a, b);
     if (t.lugar !== lugar && !muda) { lugar = t.lugar; ambiente(t); }
